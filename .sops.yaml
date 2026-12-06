@@ -1,0 +1,6 @@
+keys:
+  - &haptop age1vggxt839al2hz7a3cs7k4seggm7cnqjcp48uvwglt2n8lk24qgdspw0rca
+creation_rules:
+  - path_regex: secrets/secrets\.yaml$
+    key_groups:
+      - age: [*haptop]

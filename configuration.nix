@@ -203,7 +203,8 @@ in {
         dst=/run/vm-secrets/pi/''${pair##*:}
         if [ ! -e "$src" ]; then
           echo "piVmSecrets: expected rendered secret missing: $src" >&2
-          exit 1
+          _localstatus=1
+	  continue
         fi
         rm -f "$dst"
         install -m 0440 -o root -g kvm "$src" "$dst"
@@ -217,6 +218,12 @@ in {
 
   # Allow unfree packages
   nixpkgs.config.allowUnfree = true;
+
+  # Allow Radicle as insecure due lack of transport encryption
+  nixpkgs.config.permittedInsecurePackages = [
+    "radicle-node-overlay-1.10.0"
+    "radicle-node-1.10.3"
+  ];
 
   # Enable Flakes and the new command-line tool
   nix.settings.experimental-features = ["nix-command" "flakes"];

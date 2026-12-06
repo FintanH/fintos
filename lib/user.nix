@@ -16,7 +16,7 @@
     # Primary signing/authentication key
     primary = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFsaRqAJ1r6bBFwlcWzJKN7DdjItQDumCNc0wqw6Dvk";
     # Key used for microvm access
-    haptop = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM4u7ma3yeNTSVvOmR30hq9G5ZzhUoTMPMTiwVx/MaPx fintohaps@haptop";
+    haptop = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINhqYNMEUOVTtFX++YkEayHRG54k980SpOIAYx60JiK0 fintohaps@haptop";
   };
 
   # Radicle-specific settings

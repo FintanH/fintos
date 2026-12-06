@@ -4,7 +4,7 @@
   lib,
   ...
 }: let
-  rustup = "${pkgs.rustup}/bin/rustup";
+  rustupExe = lib.getExe pkgs.rustup;
 
   # Toolchain used when a project has no rust-toolchain.toml.
   defaultToolchain = "stable";
@@ -30,21 +30,21 @@ in {
   # when something is missing. Never fails activation (e.g. no network at
   # boot): it warns and retries on the next rebuild.
   home.activation.rustupDefaults = lib.hm.dag.entryAfter ["writeBoundary"] ''
-    if ! ${rustup} default 2>/dev/null | grep -qv '^no default'; then
+    if ! ${rustupExe} default 2>/dev/null | grep -qv '^no default'; then
       noteEcho "rustup: setting default toolchain to ${defaultToolchain}"
-      run ${rustup} default ${defaultToolchain} \
+      run ${rustupExe} default ${defaultToolchain} \
         || warnEcho "rustup: could not install ${defaultToolchain} (offline?); will retry on next activation"
     fi
 
-    if ${rustup} toolchain list 2>/dev/null | grep -q '^${defaultToolchain}'; then
-      installed="$(${rustup} component list --installed --toolchain ${defaultToolchain} 2>/dev/null || true)"
+    if ${rustupExe} toolchain list 2>/dev/null | grep -q '^${defaultToolchain}'; then
+      installed="$(${rustupExe} component list --installed --toolchain ${defaultToolchain} 2>/dev/null || true)"
       missing=""
       for c in ${lib.escapeShellArgs components}; do
         printf '%s\n' "$installed" | grep -q "^$c" || missing="$missing $c"
       done
       if [ -n "$missing" ]; then
         noteEcho "rustup: adding$missing to ${defaultToolchain}"
-        run ${rustup} component add --toolchain ${defaultToolchain} $missing \
+        run ${rustupExe} component add --toolchain ${defaultToolchain} $missing \
           || warnEcho "rustup: could not add$missing (offline?); will retry on next activation"
       fi
     fi

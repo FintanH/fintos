@@ -12,6 +12,10 @@ sudo nixos-rebuild switch --flake .#haptop
 sudo nixos-rebuild switch --flake fintos
 ```
 
+Setting up a new machine, or recovering from a lost disk? See
+[docs/new-machine.md](docs/new-machine.md). Back up the state Nix can't
+recreate (sops age key, SSH keys, VM host keys) with `scripts/backup-state.sh`.
+
 ## Directory Structure
 
 ```
@@ -69,6 +73,11 @@ sudo nixos-rebuild switch --flake fintos
 │   ├── pi.nix                  # Pi coding agent VM
 │   └── playground.nix          # General-purpose VM
 │
+├── docs/
+│   └── new-machine.md          # Fresh install / disaster recovery runbook
+├── scripts/
+│   └── backup-state.sh         # Encrypted backup of keys Nix can't recreate
+│
 └── secrets/                    # SOPS-encrypted secrets
     └── secrets.yaml
 ```
@@ -92,6 +101,10 @@ sops secrets/secrets.yaml
 # After updating age keys in .sops.yaml
 sops updatekeys secrets/secrets.yaml
 ```
+
+`.sops.yaml` (committed) lists the age public keys the file is encrypted for:
+the host key in `~/.config/sops/age/keys.txt` and the playground VM's SSH
+host key. Back the private key up; without it the secrets can't be decrypted.
 
 ### Adding a new secret
 

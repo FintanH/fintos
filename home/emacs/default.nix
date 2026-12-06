@@ -155,7 +155,8 @@ in {
       (put 'downcase-region 'disabled nil)
 
       (setq custom-file (locate-user-emacs-file "custom.el"))
-      (load custom-file)
+      ;; custom.el is machine-local state; don't fail when it doesn't exist yet.
+      (load custom-file 'noerror)
 
       ;; When finding file in non-existing directory, offer to create the
       ;; parent directory.

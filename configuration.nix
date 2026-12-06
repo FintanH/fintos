@@ -201,10 +201,15 @@ in {
                   pi-gemini-key:gemini_api_key pi-openrouter-key:openrouter_api_key; do
         src=/run/secrets/rendered/''${pair%%:*}
         dst=/run/vm-secrets/pi/''${pair##*:}
+        # Never `exit` here: activation snippets are concatenated into one
+        # script that also runs in the systemd initrd. Exiting skips the
+        # final `ln -s ... /run/current-system`, and boot then fails with
+        # "Switch root target contains no usable init". A missing secret
+        # (e.g. no sops age key yet on a fresh install) must only warn.
         if [ ! -e "$src" ]; then
-          echo "piVmSecrets: expected rendered secret missing: $src" >&2
+          echo "piVmSecrets: rendered secret missing, skipping: $src" >&2
           _localstatus=1
-	  continue
+          continue
         fi
         rm -f "$dst"
         install -m 0440 -o root -g kvm "$src" "$dst"

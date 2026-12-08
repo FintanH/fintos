@@ -15,6 +15,12 @@
 
     nur.url = "github:nix-community/NUR";
 
+    # Hardware support modules, imported per host in hosts/<name>/default.nix.
+    nixos-hardware = {
+      url = "github:NixOS/nixos-hardware";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     microvm = {
       url = "github:microvm-nix/microvm.nix";
       inputs.nixpkgs.follows = "nixpkgs";

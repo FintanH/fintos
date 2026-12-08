@@ -3,10 +3,10 @@
 # Shared configuration comes from modules/nixos/common.nix (added to every
 # host by mkHost in flake.nix). This file holds only what is specific to
 # this machine, plus the optional roles it uses.
-{...}: {
+{inputs, ...}: {
   imports = [
     # Framework 13 AMD AI 300 hardware support
-    ../../hardware/framework/13-inch/amd-ai-300-series/default.nix
+    inputs.nixos-hardware.nixosModules.framework-amd-ai-300-series
     # Results of the hardware scan (regenerate on reinstall, see
     # docs/new-machine.md)
     ./hardware-configuration.nix

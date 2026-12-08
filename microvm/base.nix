@@ -83,7 +83,7 @@ in {
   users.groups.${user} = {gid = 1000;};
   users.users.${user} = {
     group = user;
-    # Secrets are scoped to this group, see `configuration.nix` under `sops`
+    # Secrets are scoped to this group, see `modules/nixos/agent-host.nix` (sops.templates)
     extraGroups = ["kvm"];
     isNormalUser = true;
     uid = 1000;

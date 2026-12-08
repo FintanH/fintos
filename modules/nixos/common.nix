@@ -1,21 +1,19 @@
-# Edit this configuration file to define what should be installed on
-# your system.  Help is available in the configuration.nix(5) man page
-# and in the NixOS manual (accessible by running ‘nixos-help’).
+# Configuration shared by every host: desktop, user, Nix settings,
+# services and base secrets. Host-specific settings (hardware, hostname,
+# stateVersion) live in hosts/<name>/; optional roles such as
+# ./agent-host.nix are imported by the hosts that want them.
 {
   config,
   pkgs,
   inputs,
   ...
 }: let
-  user-constants = import ./lib/user.nix;
+  user-constants = import ../../lib/user.nix;
 in {
   imports = [
-    # Include AMD configuration
-    ./hardware/framework/13-inch/amd-ai-300-series/default.nix
-    # Include the results of the hardware scan.
-    ./hardware-configuration.nix
-
-    ./modules/nixos
+    ./gnome.nix
+    ./tor.nix
+    ./zsh.nix
     inputs.sops-nix.nixosModules.sops
   ];
 
@@ -26,18 +24,14 @@ in {
   #########################################################################
   # Used for simulation testing in `heartwood`
   #########################################################################
-  # Kernel modules for QEMU/talosctl networking
-  boot.kernelModules = ["kvm-amd" "tun" "bridge" "veth"]; # or kvm-intel
+  # Kernel modules for QEMU/talosctl networking. The CPU's kvm module
+  # (kvm-amd / kvm-intel) comes from the host's hardware-configuration.nix.
+  boot.kernelModules = ["tun" "bridge" "veth"];
   # /dev/kvm access
   virtualisation.libvirtd.enable = true; # or just ensure kvm group access
   networking.firewall.trustedInterfaces = ["talos+"];
   #########################################################################
 
-  # Enable `fwupdmgr`: `refresh` to retrieve updates and `update` to apply them.
-  services.fwupd.enable = true;
-
-  networking.hostName = "haptop"; # Define your hostname.
-  # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
 
   # Configure network proxy if necessary
   # networking.proxy.default = "http://user:password@proxy:port/";
@@ -136,16 +130,10 @@ in {
   users.defaultUserShell = pkgs.zsh;
   nix.settings.trusted-users = ["root" "fintohaps"];
 
-  # Per-VM secret directories
-  systemd.tmpfiles.rules = [
-    "d /run/vm-secrets 0750 root kvm -"
-    "d /run/vm-secrets/pi 0750 root kvm -"
-  ];
-
   # Configure sops secrets `/run/secrets/`
   sops = {
     age.keyFile = "${config.users.users.fintohaps.home}/.config/sops/age/keys.txt";
-    defaultSopsFile = ./secrets/secrets.yaml;
+    defaultSopsFile = ../../secrets/secrets.yaml;
 
     # Prevent secret removal during rebuild (for virtiofs stability)
     keepGenerations = 0;
@@ -157,69 +145,7 @@ in {
       openrouter_api_key = {};
       rad_passphrase = {};
     };
-
-    # Pi VM secrets - scoped to /run/vm-secrets/pi/
-    templates = {
-      "pi-env" = {
-        content = ''
-          ANTHROPIC_API_KEY=${config.sops.placeholder.anthropic_api_key}
-          GEMINI_API_KEY=${config.sops.placeholder.gemini_api_key}
-          OPENROUTER_API_KEY=${config.sops.placeholder.openrouter_api_key}
-        '';
-        group = "kvm";
-        mode = "0440";
-      };
-      "pi-anthropic-key" = {
-        content = config.sops.placeholder.anthropic_api_key;
-        group = "kvm";
-        mode = "0440";
-      };
-      "pi-openrouter-key" = {
-        content = config.sops.placeholder.openrouter_api_key;
-        group = "kvm";
-        mode = "0440";
-      };
-      "pi-gemini-key" = {
-        content = config.sops.placeholder.gemini_api_key;
-        group = "kvm";
-        mode = "0440";
-      };
-    };
   };
-
-  # Publish the pi VM's sops-rendered secrets into the virtiofs-shared
-  # directory as REAL files. sops renders each template to
-  # /run/secrets/rendered/<name> and points the shared path at it via an
-  # ABSOLUTE symlink, which dangles inside the guest (whose /run/secrets is
-  # the shared dir, not the host's). Copying the resolved bytes makes them
-  # readable in the VM. Runs after sops' setupSecrets activation script.
-  system.activationScripts.piVmSecrets = {
-    deps = ["setupSecrets"];
-    text = ''
-      install -d -m 0750 -o root -g kvm /run/vm-secrets/pi
-      for pair in pi-env:agent.env pi-anthropic-key:anthropic_api_key \
-                  pi-gemini-key:gemini_api_key pi-openrouter-key:openrouter_api_key; do
-        src=/run/secrets/rendered/''${pair%%:*}
-        dst=/run/vm-secrets/pi/''${pair##*:}
-        # Never `exit` here: activation snippets are concatenated into one
-        # script that also runs in the systemd initrd. Exiting skips the
-        # final `ln -s ... /run/current-system`, and boot then fails with
-        # "Switch root target contains no usable init". A missing secret
-        # (e.g. no sops age key yet on a fresh install) must only warn.
-        if [ ! -e "$src" ]; then
-          echo "piVmSecrets: rendered secret missing, skipping: $src" >&2
-          _localstatus=1
-          continue
-        fi
-        rm -f "$dst"
-        install -m 0440 -o root -g kvm "$src" "$dst"
-      done
-    '';
-  };
-
-  # Enable automatic login for the user.
-  services.displayManager.autoLogin.enable = true;
-  services.displayManager.autoLogin.user = "fintohaps";
 
   # Allow unfree packages
   nixpkgs.config.allowUnfree = true;
@@ -330,32 +256,9 @@ in {
   # https://github.com/Mic92/envfs
   services.envfs.enable = true;
 
-  # Enable Ollama for AI agent models
-  services.ollama = {
-    enable = true;
-    # Listen on all interfaces so microvms can reach the API.
-    # Access is scoped via the firewall rule below (microbr only).
-    host = "0.0.0.0";
-    loadModels = map (m: m.id) (builtins.attrValues (import ./agent/models.nix));
-  };
-
-  # Allow microvms on the bridge to reach the Ollama API.
-  networking.firewall.interfaces."microbr".allowedTCPPorts = [11434];
-
-  # Query Ollama on localhost:11434
-  services.open-webui.enable = true;
-
   # Open ports in the firewall.
   # networking.firewall.allowedTCPPorts = [ ... ];
   # networking.firewall.allowedUDPPorts = [ ... ];
   # Or disable the firewall altogether.
   # networking.firewall.enable = false;
-
-  # This value determines the NixOS release from which the default
-  # settings for stateful data, like file locations and database versions
-  # on your system were taken. It‘s perfectly fine and recommended to leave
-  # this value at the release version of the first install of this system.
-  # Before changing this value read the documentation for this option
-  # (e.g. man configuration.nix or on https://nixos.org/nixos/options.html).
-  system.stateVersion = "23.11"; # Did you read the comment?
 }

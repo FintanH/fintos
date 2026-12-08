@@ -60,18 +60,18 @@
         nix.registry.fintos.flake = inputs.self;
       }
     ];
-  in {
-    # Formatter
-    formatter.x86_64-linux = pkgs.alejandra;
-    nixosConfigurations = {
-      # To deploy this NixOS system (from any directory):
-      #   sudo nixos-rebuild switch --flake fintos
-      "haptop" = nixpkgs.lib.nixosSystem {
+
+    # One NixOS system per directory in hosts/. Every host gets the shared
+    # configuration (modules/nixos/common.nix), home-manager and overlays;
+    # hosts/<name>/default.nix adds hardware, host settings and roles.
+    # See docs/new-machine.md, "Adding a host".
+    mkHost = hostName:
+      nixpkgs.lib.nixosSystem {
         specialArgs = {inherit inputs nurNoPkgs;};
         modules =
           [
-            ./configuration.nix
-            ./modules/nixos/gnome.nix
+            (./hosts + "/${hostName}")
+            ./modules/nixos/common.nix
             home-manager.nixosModules.home-manager
             {
               home-manager.useGlobalPkgs = true;
@@ -92,12 +92,16 @@
                 (import ./overlays/pi-packages.nix)
               ];
             }
-            microvm.nixosModules.host
-            ./microvm/network.nix
-            ./microvm.nix
           ]
           ++ registryModule;
       };
-    };
+  in {
+    # Formatter
+    formatter.x86_64-linux = pkgs.alejandra;
+
+    # To deploy (from any directory):
+    #   sudo nixos-rebuild switch --flake fintos#<host>
+    # With no #<host>, nixos-rebuild uses the machine's current hostname.
+    nixosConfigurations = nixpkgs.lib.genAttrs ["haptop"] mkHost;
   };
 }

@@ -35,8 +35,7 @@ recreate (sops age key, SSH keys, VM host keys) with `scripts/backup-state.sh`.
 │   ├── nixos/                  # NixOS modules (gnome, tor, zsh)
 │   │   └── default.nix         # Aggregator
 │   └── home-manager/           # Home-manager modules
-│       ├── programs/           # pi, openskills, radicle
-│       └── services/           # radicle-node systemd service
+│       └── programs/pi.nix     # pi coding agent (imported by microvms/pi.nix)
 │
 ├── profiles/                   # Profiles that configure modules for this user
 │   ├── radicle.nix             # Radicle node restart on config change

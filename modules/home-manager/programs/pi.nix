@@ -3,7 +3,7 @@
 #
 # Minimal usage:
 #
-#   imports = [ ./modules/home-manager/programs/pi.nix ];
+#   home-manager.sharedModules = [ ../modules/home-manager/programs/pi.nix ];
 #   programs.pi.enable = true;
 #
 # Pi packages can be managed two ways:
@@ -265,7 +265,7 @@ in {
 
         Common fields:
         - thinking: "off" | "low" | "medium" | "high" — extended thinking level
-        - skills: list of additional skill discovery paths (e.g., openskills directories)
+        - skills: list of additional skill discovery paths
 
         See pi docs for all supported fields.
       '';

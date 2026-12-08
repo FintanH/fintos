@@ -2,13 +2,14 @@
 # Imported in microvm.nix alongside microvms/playground.nix.
 #
 # base.nix already provides:
-#   - /home/fintohaps shared via virtiofs (whole home, same path as host)
+#   - a persistent /home/fintohaps (home.img) with ~/Developer shared from
+#     the host via virtiofs at the same path
 #   - home-manager wired to microvm/home.nix for fintohaps
 #   - SSH, networking, writable nix store overlay, sudo
 #
 # This file adds:
-#   - pi-coding-agent via hm/module/programs/pi.nix
-#   - curated AgentSkills discovery (no openskills)
+#   - pi-coding-agent via modules/home-manager/programs/pi.nix
+#   - curated AgentSkills discovery
 #   - virtiofs share of /run/vm-secrets/pi (scoped secrets, avoids sops inside VM)
 #   - tmux (needed for pi sub-agent pattern)
 #
@@ -125,7 +126,7 @@ in {
   # home-manager.users.fintohaps is merged with the block in base.nix.
   home-manager.sharedModules = [
     ../modules/home-manager/programs/pi.nix
-    # programs.radicle is provided by upstream home-manager (nixos-25.11)
+    # programs.radicle comes from upstream home-manager
   ];
 
   home-manager.users.fintohaps = {
@@ -154,8 +155,8 @@ in {
         # ../agent/skills/my-stable-skill
       ];
 
-      # Dev skills: base.nix shares /home/fintohaps from the host at the same
-      # path, so ~/Developer/AgentSkills is already accessible in the VM.
+      # Dev skills: base.nix shares ~/Developer from the host at the same
+      # path, so ~/Developer/AgentSkills is live-editable from the host.
       devSkillsMount = "/home/fintohaps/Developer/AgentSkills";
       devSkillNames = [
         "obra/superpowers/skills"

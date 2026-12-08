@@ -1,7 +1,9 @@
 # Setting up a new machine
 
-How to go from a blank laptop to a working `haptop`, and what to back up so
-that's quick. Written after rebuilding from a dead SSD in December 2026.
+How to go from a blank machine to a working host: reinstalling an existing
+host such as `haptop`, or [adding a new one](#adding-a-host) such as a
+desktop. Also what to back up so that's quick. Written after rebuilding from
+a dead SSD in December 2026.
 
 Most of the setup is declarative. The steps below cover the few things
 Nix can't create for you: private keys, the hardware scan and accounts.
@@ -16,7 +18,7 @@ After the first rebuild these are created or fixed automatically:
 | `~/microvm/<vm>`, `~/Developer`, `~/.radicle/{storage,cobs}` (owned by you) | `microvm.nix`, tmpfiles |
 | rustup default toolchain (`stable`) with `rust-analyzer` and `rust-src` | `profiles/rust.nix`, home-manager activation |
 | microvm disk images in `/var/lib/microvms/<vm>/` (start empty) | microvm.nix module |
-| Boot doesn't fail if sops can't decrypt yet | `configuration.nix`, `piVmSecrets` |
+| Boot doesn't fail if sops can't decrypt yet | `modules/nixos/agent-host.nix`, `piVmSecrets` |
 | Emacs starts without `~/.emacs.d/custom.el` | `home/emacs/default.nix` |
 
 ## Back up these (the only irreplaceable state)
@@ -32,7 +34,7 @@ It collects:
 | Path | Why it matters |
 | --- | --- |
 | `~/.config/sops/age/keys.txt` | **The only way to decrypt `secrets/secrets.yaml`.** Losing it means recreating every secret. |
-| `~/.ssh/` | Your SSH keys. `lib/user.nix` (`sshKeys`) lists the public halves, and the VMs only accept `sshKeys.haptop`. |
+| `~/.ssh/` | Your SSH keys. `lib/user.nix` (`sshKeys`) lists the public halves; the VMs accept the key named after the host they run on (e.g. `sshKeys.haptop`). |
 | `~/microvm/*/ssh-host-keys/` | VM host keys. Playground's is also a sops recipient. If they're regenerated, the VMs get new identities. |
 | `~/.radicle/keys/` | Radicle identity. Its passphrase is `rad_passphrase` in sops. |
 | `~/.emacs.d/custom.el` | Emacs customize settings (nice to have). |
@@ -57,24 +59,30 @@ cd ~/fintos
 
 ### 3. Use this machine's hardware config
 
+For a new machine, first create its host directory: see
+[Adding a host](#adding-a-host). Then, with `<host>` its name (e.g. `haptop`):
+
 ```bash
-cp /etc/nixos/hardware-configuration.nix ./hardware-configuration.nix
+cp /etc/nixos/hardware-configuration.nix hosts/<host>/hardware-configuration.nix
 grep -n 'luks\|initrd.secrets' /etc/nixos/configuration.nix
 ```
 
 If you encrypted the disk, the installer also puts some LUKS lines in
 `/etc/nixos/configuration.nix` (often the swap partition). Copy any lines the
-`grep` finds into `hardware-configuration.nix`. Without them, boot hangs
-waiting for a device that is never unlocked.
+`grep` finds into `hosts/<host>/hardware-configuration.nix`. Without them,
+boot hangs waiting for a device that is never unlocked.
 
 ### 4. Check the network interface name
+
+Only for hosts that run the microVMs (import `agent-host.nix`):
 
 ```bash
 ip link
 ```
 
-Make sure `externalInterface` in `microvm/network.nix` matches the Wi-Fi
-interface (currently `wlp192s0`). The VMs have no internet access otherwise.
+Make sure `fintos.microvm.externalInterface` in `hosts/<host>/default.nix`
+matches the interface that reaches the internet (Wi-Fi on the laptop,
+usually Ethernet on a desktop). The VMs have no internet access otherwise.
 
 ### 5. Restore your keys
 
@@ -103,9 +111,9 @@ Skip to step 6.
    It needs `anthropic_api_key`, `gemini_api_key`, `openrouter_api_key` and
    `rad_passphrase`. Issue new API keys and revoke the old ones.
 2. Create a new SSH key and put the public key in `lib/user.nix` as
-   `sshKeys.haptop` (and `primary` if that one was lost too):
+   `sshKeys.<host>` (and `primary` if that one was lost too):
    ```bash
-   ssh-keygen -t ed25519 -C "fintohaps@haptop"
+   ssh-keygen -t ed25519 -C "fintohaps@<host>"
    ```
 3. VM host keys are generated during the first rebuild (step 6). Afterwards,
    give playground its new sops recipient:
@@ -119,15 +127,16 @@ Skip to step 6.
 ### 6. Build and reboot
 
 Flakes aren't enabled on a fresh install yet, so pass that in for the first
-build:
+build. Name the host explicitly: the installer's hostname is `nixos`.
 
 ```bash
 sudo env NIX_CONFIG=$'experimental-features = nix-command flakes\naccept-flake-config = true' \
-  nixos-rebuild boot --flake .#haptop
+  nixos-rebuild boot --flake .#<host>
 reboot
 ```
 
-After this, plain `sudo nixos-rebuild switch --flake fintos` works.
+After this the hostname matches, so plain
+`sudo nixos-rebuild switch --flake fintos` works.
 
 ### 7. After the first boot
 
@@ -141,9 +150,61 @@ The rustup toolchain downloads during the first home-manager activation. If
 that ran without network, run `sudo nixos-rebuild switch --flake fintos` again
 once you're online.
 
-Commit and push everything you changed (`hardware-configuration.nix`,
-`.sops.yaml`, `secrets/secrets.yaml`, `lib/user.nix`), then run
-`scripts/backup-state.sh`.
+If the host runs the VMs, sign Claude Code in once in pi-vm (`ssh-pi-oauth`
+on the host, then `claude login`); see the README.
+
+Commit and push everything you changed (`hosts/<host>/`, `.sops.yaml`,
+`secrets/secrets.yaml`, `lib/user.nix`), then run `scripts/backup-state.sh`.
+
+## Adding a host
+
+Everything shared lives in `modules/nixos/common.nix` and `home.nix`, so a
+new machine needs only its own directory.
+
+1. **Create `hosts/<name>/default.nix`**, for example for a desktop:
+
+   ```nix
+   {inputs, ...}: {
+     imports = [
+       # Pick the module for the hardware from nixos-hardware's flake.nix
+       # (https://github.com/NixOS/nixos-hardware), e.g.:
+       inputs.nixos-hardware.nixosModules.common-cpu-amd
+       inputs.nixos-hardware.nixosModules.common-gpu-amd
+       inputs.nixos-hardware.nixosModules.common-pc-ssd
+       ./hardware-configuration.nix
+
+       # Roles (optional):
+       # ../../modules/nixos/agent-host.nix   # the coding-agent microVMs
+     ];
+
+     networking.hostName = "<name>";
+
+     # Only with agent-host.nix (check with `ip link`):
+     # fintos.microvm.externalInterface = "enp5s0";
+
+     # The NixOS version of the installer used for this machine. Never
+     # change it afterwards.
+     system.stateVersion = "26.05";
+   }
+   ```
+
+   Compare with `hosts/haptop/default.nix`. Settings that only make sense on
+   one machine (autologin, fwupd, …) go here, not in `common.nix`.
+2. **Add it to the flake**: in `flake.nix`, add `"<name>"` to the
+   `nixosConfigurations = nixpkgs.lib.genAttrs [...] mkHost;` list.
+3. **Hardware config**: copy the installer's file as in step 3 above.
+4. **Keys**:
+   - sops: copy `~/.config/sops/age/keys.txt` from another machine (or the
+     backup). That key already decrypts the secrets, so nothing else
+     changes. To give the machine its own key instead, add its public key
+     to `.sops.yaml` and run `sops updatekeys secrets/secrets.yaml`.
+   - SSH: create a key on the machine and add its public key to
+     `lib/user.nix` under `sshKeys.<name>`. With `agent-host.nix`, the VMs
+     on that machine accept that key.
+5. **With `agent-host.nix`**: the machine runs its own pi and playground
+   VMs, with their own host keys (generated on first start). Add the new
+   playground key to `.sops.yaml` as in step 5 (without a backup), item 3.
+6. Continue with step 6 above (`--flake .#<name>`).
 
 ## Troubleshooting
 
@@ -155,6 +216,6 @@ Problems hit during the December 2026 rebuild, and their causes:
 | Boot hangs waiting for a disk / LUKS device | The hardware config is from another machine, or the installer's LUKS lines weren't carried over. See step 3. |
 | `Dependency failed for MicroVM 'pi'`, with `ssh-host-keys does not exist` in `journalctl -u 'microvm*pi*'` | `microvm-ssh-host-keys.service` didn't run. Check `systemctl status microvm-ssh-host-keys`. |
 | `mkdir: Permission denied` under `~/microvm` | The directory was created by root. Fix with `sudo chown -R "$USER:$(id -gn)" ~/microvm`. |
-| `ssh: Permission denied (publickey)` to a VM | `sshKeys.haptop` in `lib/user.nix` isn't your current `~/.ssh/id_ed25519.pub`. Update it, rebuild, then `sudo systemctl restart microvm@pi`. |
+| `ssh: Permission denied (publickey)` to a VM | `sshKeys.<host>` in `lib/user.nix` isn't your current `~/.ssh/id_ed25519.pub`. Update it, rebuild, then `sudo systemctl restart microvm@pi`. |
 | rust-analyzer: `rustup could not choose a version` | No default toolchain yet. Rebuild while online; the activation step installs it. |
 | `sudo grep ... /boot/loader/entries/*.conf: No such file` | `/boot` is readable only by root, so the `*` doesn't expand. Use `sudo sh -c '...'`. |

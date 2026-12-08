@@ -1,6 +1,7 @@
-# Declares all coding-agent microvms.
-# Each VM is ephemeral — nothing persists except the shared workspace
-# and Claude credentials directory.
+# Declares all coding-agent microvms (imported by the agent-host role,
+# modules/nixos/agent-host.nix). Each VM keeps its own /var, nix store
+# overlay and home on disk images in /var/lib/microvms/<name>/; ~/Developer
+# and the SSH host keys come from the host.
 {
   config,
   lib,
@@ -18,6 +19,12 @@
 
   microvmBase = import ./microvm/base.nix;
   user-constants = import ./lib/user.nix;
+
+  # The VMs accept the SSH key of the machine they run on: the entry in
+  # lib/user.nix `sshKeys` named after this host.
+  hostSshKey =
+    user-constants.sshKeys.${config.networking.hostName}
+    or (throw "microvm.nix: add an SSH public key for host '${config.networking.hostName}' to sshKeys in lib/user.nix");
   user = user-constants.username;
   home = "/home/${user}";
   group = config.users.users.${user}.group;
@@ -39,7 +46,7 @@ in {
           tapId = "microvm5";
           mac = "02:00:00:00:00:06";
           workspace = workspaceFor "playground";
-          sshKey = user-constants.sshKeys.haptop;
+          sshKey = hostSshKey;
           inherit user nixpkgs-unstable home-manager nurNoPkgs inputs;
         })
         ./microvms/playground.nix
@@ -60,7 +67,7 @@ in {
           tapId = "microvm6";
           mac = "02:00:00:00:00:07";
           workspace = workspaceFor "pi";
-          sshKey = user-constants.sshKeys.haptop;
+          sshKey = hostSshKey;
           inherit user nixpkgs-unstable home-manager nurNoPkgs inputs;
         })
         ./microvms/pi.nix

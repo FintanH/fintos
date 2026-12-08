@@ -15,15 +15,8 @@
   sshKeys = {
     # Primary signing/authentication key
     primary = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFsaRqAJ1r6bBFwlcWzJKN7DdjItQDumCNc0wqw6Dvk";
-    # Key used for microvm access
+    # One key per machine, named after its hostname. The microvms on a
+    # machine accept that machine's key (microvm.nix).
     haptop = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINhqYNMEUOVTtFX++YkEayHRG54k980SpOIAYx60JiK0 fintohaps@haptop";
-  };
-
-  # Radicle-specific settings
-  radicle = {
-    alias = "fintohaps";
-    port = 8776;
-    # Tor onion address for radicle node
-    onionAddress = "67apylyibh2oeonhwjlkloezjpc2yupjzajfb4o63bwhe75uq2c2dvid.onion";
   };
 }

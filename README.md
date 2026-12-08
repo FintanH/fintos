@@ -43,6 +43,7 @@ recreate (sops age key, SSH keys, VM host keys) with `scripts/backup-state.sh`.
 │   ├── nixos/
 │   │   ├── common.nix          # Shared system config, imported by every host
 │   │   ├── agent-host.nix      # Role: microVMs, VM secrets, Ollama
+│   │   ├── radicle.nix         # Per-host Radicle identity options
 │   │   └── gnome.nix, tor.nix, zsh.nix
 │   └── home-manager/
 │       └── programs/pi.nix     # pi coding agent (imported by microvms/pi.nix)
@@ -91,7 +92,8 @@ recreate (sops age key, SSH keys, VM host keys) with `scripts/backup-state.sh`.
 
 - **`hosts/<name>/`** holds only what differs per machine: hardware (from
   [nixos-hardware](https://github.com/NixOS/nixos-hardware)), the hardware
-  scan, hostname, `stateVersion`, and which roles it imports
+  scan, hostname, `stateVersion`, its Radicle identity settings
+  (`fintos.radicle`, one identity per machine), and which roles it imports
 - **`modules/nixos/common.nix`** is shared by every host; optional roles such
   as `agent-host.nix` are imported by the hosts that want them
 - **`modules/`** contains reusable modules (option-defining ones use `mkOption`, `mkEnableOption`)

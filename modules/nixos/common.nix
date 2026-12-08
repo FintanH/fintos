@@ -12,6 +12,7 @@
 in {
   imports = [
     ./gnome.nix
+    ./radicle.nix
     ./tor.nix
     ./zsh.nix
     inputs.sops-nix.nixosModules.sops
@@ -143,7 +144,8 @@ in {
       anthropic_api_key = {};
       gemini_api_key = {};
       openrouter_api_key = {};
-      rad_passphrase = {};
+      # This machine's Radicle key passphrase (see modules/nixos/radicle.nix)
+      ${config.fintos.radicle.passphraseSecret} = {};
     };
   };
 

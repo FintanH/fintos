@@ -74,7 +74,7 @@ in {
   # before the virtiofs home share mounts, so the age key is never found.
   # The host decrypts secrets via sops templates to /run/vm-secrets/pi/.
   # We share only that scoped directory, not /run/secrets/ (which contains
-  # host-only secrets like rad_passphrase).
+  # host-only secrets like the Radicle passphrase).
   sops.secrets = lib.mkForce {};
   sops.age.keyFile = lib.mkForce null;
 

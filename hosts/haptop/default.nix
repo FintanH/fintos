@@ -23,6 +23,15 @@
   # Wi-Fi interface the microvms are NATed through (check with `ip link`).
   fintos.microvm.externalInterface = "wlp192s0";
 
+  # This machine's Radicle identity (modules/nixos/radicle.nix). The alias
+  # and secret name predate per-host naming; kept so the existing identity
+  # and its passphrase keep working.
+  fintos.radicle = {
+    alias = "fintohaps";
+    passphraseSecret = "rad_passphrase";
+    onionAddress = "67apylyibh2oeonhwjlkloezjpc2yupjzajfb4o63bwhe75uq2c2dvid.onion";
+  };
+
   # Enable automatic login for the user.
   services.displayManager.autoLogin.enable = true;
   services.displayManager.autoLogin.user = "fintohaps";

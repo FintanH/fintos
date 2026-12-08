@@ -12,13 +12,9 @@
   package = pkgs.radicle-node-overlay;
 
   port = 8776;
-  tor =
-    (osConfig.services.tor.client or {enable = false;})
-    // {
-      # TODO: Depends on Tor running on the system.
-      # sudo -u tor cat /var/lib/tor/onion/radicle/hostname
-      address = "67apylyibh2oeonhwjlkloezjpc2yupjzajfb4o63bwhe75uq2c2dvid.onion:${toString port}";
-    };
+  # Per-host identity settings (modules/nixos/radicle.nix).
+  host = osConfig.fintos.radicle;
+  tor = osConfig.services.tor.client or {enable = false;};
 in {
   programs.radicle = {
     cli = {
@@ -31,6 +27,7 @@ in {
     settings = {
       preferredSeeds = [];
       node = {
+        inherit (host) alias;
         connect = let
           connectAddr = {
             nid,
@@ -51,7 +48,9 @@ in {
           mode = "proxy";
           address = "${tor.socksListenAddress.addr}:${toString tor.socksListenAddress.port}";
         };
-        externalAddresses = optional tor.enable tor.address;
+        externalAddresses =
+          optional (tor.enable && host.onionAddress != null)
+          "${host.onionAddress}:${toString port}";
         listen = optional tor.enable "127.0.0.1:${toString port}";
       };
     };

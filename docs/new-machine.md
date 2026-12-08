@@ -23,10 +23,11 @@ After the first rebuild these are created or fixed automatically:
 
 ## Back up these (the only irreplaceable state)
 
-Run this now and then, and keep the output off the laptop:
+Run this on each machine now and then, and keep the output off that
+machine:
 
 ```bash
-scripts/backup-state.sh          # writes fintos-state-<date>.tar.age, asks for a passphrase
+scripts/backup-state.sh   # writes fintos-state-<host>-<date>.tar.age; asks for sudo and a passphrase
 ```
 
 It collects:
@@ -36,11 +37,17 @@ It collects:
 | `~/.config/sops/age/keys.txt` | **The only way to decrypt `secrets/secrets.yaml`.** Losing it means recreating every secret. |
 | `~/.ssh/` | Your SSH keys. `lib/user.nix` (`sshKeys`) lists the public halves; the VMs accept the key named after the host they run on (e.g. `sshKeys.haptop`). |
 | `~/microvm/*/ssh-host-keys/` | VM host keys. Playground's is also a sops recipient. If they're regenerated, the VMs get new identities. |
-| `~/.radicle/keys/` | Radicle identity. Its passphrase is `rad_passphrase` in sops. |
+| `~/.radicle/keys/` | **This machine's** Radicle identity. Its passphrase is the sops secret named by `fintos.radicle.passphraseSecret` (haptop: `rad_passphrase`). |
+| `/var/lib/tor/onion/` | **This machine's** Tor onion key, so its Radicle onion address (`fintos.radicle.onionAddress`) survives a reinstall. Needs sudo. |
 | `~/.emacs.d/custom.el` | Emacs customize settings (nice to have). |
 
 Also make sure `.sops.yaml` is committed. It lists the public keys that
 `secrets/secrets.yaml` is encrypted for.
+
+The Radicle identity and the onion key belong to one machine: Radicle needs
+a unique identity per device. Restore a backup only onto the machine it
+came from. On a new machine, take just the sops key from another machine's
+backup (see [Adding a host](#adding-a-host)).
 
 ## Fresh install
 
@@ -86,13 +93,15 @@ usually Ethernet on a desktop). The VMs have no internet access otherwise.
 
 ### 5. Restore your keys
 
-**With a backup:**
+**With a backup of this machine:**
 
 ```bash
-nix shell nixpkgs#age -c age -d fintos-state-*.tar.age | tar -x -C ~
+mkdir ~/restore
+nix shell nixpkgs#age -c age -d fintos-state-<host>-*.tar.age | tar -x -C ~/restore
+tar -x -C ~ -f ~/restore/home.tar
 ```
 
-Skip to step 6.
+Keep `~/restore/system.tar` (the Tor onion key) for step 7. Skip to step 6.
 
 **Without a backup (keys lost):**
 
@@ -109,7 +118,9 @@ Skip to step 6.
    sops secrets/secrets.yaml
    ```
    It needs `anthropic_api_key`, `gemini_api_key`, `openrouter_api_key` and
-   `rad_passphrase`. Issue new API keys and revoke the old ones.
+   each machine's Radicle passphrase (`rad_passphrase` for haptop,
+   `rad_passphrase_<host>` for others; see `fintos.radicle.passphraseSecret`).
+   Issue new API keys and revoke the old ones.
 2. Create a new SSH key and put the public key in `lib/user.nix` as
    `sshKeys.<host>` (and `primary` if that one was lost too):
    ```bash
@@ -141,10 +152,19 @@ After this the hostname matches, so plain
 ### 7. After the first boot
 
 ```bash
-rad auth                       # only if ~/.radicle/keys wasn't restored
 systemctl status microvm@pi    # pi autostarts; playground: sudo systemctl start microvm@playground
 ssh fintohaps@192.168.83.8     # pi   (192.168.83.7 = playground)
 ```
+
+Radicle, if `~/.radicle/keys` was restored from this machine's backup, put
+the onion key back too so the address stays the same:
+
+```bash
+sudo tar -x -C / -f ~/restore/system.tar && sudo systemctl restart tor
+```
+
+If the keys were lost, the machine needs a new Radicle identity: see
+"Radicle identity" under [Adding a host](#adding-a-host).
 
 The rustup toolchain downloads during the first home-manager activation. If
 that ran without network, run `sudo nixos-rebuild switch --flake fintos` again
@@ -182,6 +202,9 @@ new machine needs only its own directory.
      # Only with agent-host.nix (check with `ip link`):
      # fintos.microvm.externalInterface = "enp5s0";
 
+     # This machine's Radicle node: set after first boot (item 8 below).
+     # fintos.radicle.onionAddress = "<address>.onion";
+
      # The NixOS version of the installer used for this machine. Never
      # change it afterwards.
      system.stateVersion = "26.05";
@@ -194,17 +217,43 @@ new machine needs only its own directory.
    `nixosConfigurations = nixpkgs.lib.genAttrs [...] mkHost;` list.
 3. **Hardware config**: copy the installer's file as in step 3 above.
 4. **Keys**:
-   - sops: copy `~/.config/sops/age/keys.txt` from another machine (or the
-     backup). That key already decrypts the secrets, so nothing else
+   - sops: copy `~/.config/sops/age/keys.txt` from another machine (or
+     from another machine's backup: `home.tar` holds it; take only that
+     file). That key already decrypts the secrets, so nothing else
      changes. To give the machine its own key instead, add its public key
      to `.sops.yaml` and run `sops updatekeys secrets/secrets.yaml`.
    - SSH: create a key on the machine and add its public key to
      `lib/user.nix` under `sshKeys.<name>`. With `agent-host.nix`, the VMs
      on that machine accept that key.
-5. **With `agent-host.nix`**: the machine runs its own pi and playground
+5. **Radicle passphrase**: pick a passphrase for the new machine's Radicle
+   key and add it as `rad_passphrase_<name>` with `sops secrets/secrets.yaml`
+   (from any machine with the sops key). Do this **before the first
+   build**: a secret declared in the config but missing from the file
+   makes sops-nix fail, and the machine then gets none of its secrets.
+6. **With `agent-host.nix`**: the machine runs its own pi and playground
    VMs, with their own host keys (generated on first start). Add the new
    playground key to `.sops.yaml` as in step 5 (without a backup), item 3.
-6. Continue with step 6 above (`--flake .#<name>`).
+7. Continue with step 6 above (`--flake .#<name>`).
+8. **Radicle identity**, after the first boot. Each machine has its own
+   (Radicle requires a unique identity per device):
+
+   ```bash
+   rad auth --alias <username>-<name>   # e.g. fintohaps-desk; the passphrase from item 5
+   sudo cat /var/lib/tor/onion/radicle/hostname
+   ```
+
+   The alias must match `fintos.radicle.alias` (default
+   `<username>-<hostname>`): the config is generated by Nix, so `rad auth`
+   fails with another alias. Put the onion address in
+   `hosts/<name>/default.nix`, rebuild, and back the machine up:
+
+   ```nix
+   fintos.radicle.onionAddress = "<address>.onion";
+   ```
+
+   To push to your existing repositories from the new machine, add its DID
+   (`rad self --did`) as a delegate of each repository from a machine
+   that already is one.
 
 ## Troubleshooting
 

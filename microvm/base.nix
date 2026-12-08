@@ -1,6 +1,6 @@
 # Parameterized module that every coding-agent VM imports.
 # Provides: networking, shared dirs, qemu config,
-#           home-manager with Zsh + Claude Code + Pi.
+#           home-manager with Zsh + Claude Code (microvm/home.nix).
 #
 # Called as a function from microvm.nix — see there for usage.
 {
@@ -34,6 +34,10 @@ in {
     inputs.sops-nix.nixosModules.sops
   ];
 
+  # pkgs.llm-agents.* (claude-code, pi, ...). The host's overlays are not
+  # inherited by the guest's separate NixOS evaluation.
+  nixpkgs.overlays = [inputs.llm-agents.overlays.shared-nixpkgs];
+
   # ── home-manager ───────────────────────────────────────────────
   home-manager.useGlobalPkgs = true;
   home-manager.useUserPackages = true;
@@ -45,11 +49,6 @@ in {
     ];
     microvm.extraZshInit = extraZshInit;
   };
-
-  # ── Claude Code CLI (from nixpkgs-unstable, unfree) ───────────
-  environment.systemPackages = [
-    pkgs.claude-code
-  ];
 
   programs.nix-ld.enable = true;
 

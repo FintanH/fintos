@@ -1,5 +1,5 @@
 # Home-manager module used inside every coding-agent microvm.
-# Sets up Zsh and points Claude Code at the shared credentials dir.
+# Sets up Zsh, the shell tooling and Claude Code.
 {
   config,
   pkgs,
@@ -9,6 +9,24 @@
   ...
 }: let
   user-constants = import ../lib/user.nix;
+
+  # Claude Code from llm-agents.nix (tracks releases more closely than
+  # nixpkgs). Signs in with your Claude subscription (`claude login`), so
+  # the wrapper drops ANTHROPIC_API_KEY: pi exports that key into every
+  # shell in pi-vm, and Claude Code would otherwise prefer it and bill the
+  # API. Edits the package's own single wrapProgram call (upstream avoids
+  # double-wrapping); fails loudly if upstream changes that call.
+  claude-code = let
+    pkg = pkgs.llm-agents.claude-code;
+    anchor = "--argv0 claude";
+  in
+    if lib.hasInfix anchor pkg.postFixup
+    then
+      pkg.overrideAttrs (old: {
+        postFixup =
+          builtins.replaceStrings [anchor] ["${anchor} --unset ANTHROPIC_API_KEY"] old.postFixup;
+      })
+    else throw "microvm/home.nix: llm-agents claude-code no longer wraps with '${anchor}'; update the ANTHROPIC_API_KEY override";
 in {
   imports = [
     ../home/emacs
@@ -36,6 +54,13 @@ in {
     # On the host, use `ssh-pi-oauth` alias to forward this port.
     home.sessionVariables.MCP_OAUTH_CALLBACK_PORT = "51515";
 
+    # Claude Code (`claude`). pi-vm adds instructions and skills in
+    # microvms/pi.nix.
+    programs.claude-code = {
+      enable = true;
+      package = claude-code;
+    };
+
     home.packages = with pkgs; [
       delta
       difftastic
@@ -52,8 +77,9 @@ in {
     ];
 
     # Slim jj identity so commits don't use the empty identity.
-    # Editing happens on the host; the VM only runs pi, so no editor/diff
-    # tooling is configured here — just name and email from lib/user.nix.
+    # Editing happens on the host; the VMs run coding agents, so no
+    # editor/diff tooling is configured here — just name and email from
+    # lib/user.nix.
     programs.jujutsu = {
       enable = true;
       settings.user = {

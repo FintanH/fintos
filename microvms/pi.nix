@@ -9,6 +9,8 @@
 #
 # This file adds:
 #   - pi-coding-agent via modules/home-manager/programs/pi.nix
+#   - Claude Code (installed for every VM by microvm/home.nix) configured
+#     with the same instructions and skills as pi (agent/)
 #   - curated AgentSkills discovery
 #   - virtiofs share of /run/vm-secrets/pi (scoped secrets, avoids sops inside VM)
 #   - tmux (needed for pi sub-agent pattern)
@@ -21,6 +23,8 @@
   ...
 }: let
   agentModels = import ../agent/models.nix;
+  agentInstructions = import ../agent/instructions;
+  agentSkills = import ../agent/skills.nix;
   openrouterModels = import ../agent/openrouter-models.nix;
 
   # Host bridge IP — the gateway address assigned in microvm/network.nix.
@@ -57,11 +61,10 @@
     }
     // lib.optionalAttrs (m ? compat) {inherit (m) compat;}) (builtins.attrValues openrouterModels);
 in {
-  # Overlay: make pkgs.llm-agents.pi available inside the guest.
-  # The host's overlay (applied in flake.nix) is not inherited by the guest's
+  # radicle-node-overlay inside the guest (pkgs.llm-agents comes from
+  # microvm/base.nix). The host's overlays are not inherited by the guest's
   # separate NixOS evaluation.
   nixpkgs.overlays = [
-    inputs.llm-agents.overlays.shared-nixpkgs
     (import ../overlays/radicle-node.nix)
   ];
 
@@ -155,23 +158,8 @@ in {
         # ../agent/skills/my-stable-skill
       ];
 
-      # Dev skills: base.nix shares ~/Developer from the host at the same
-      # path, so ~/Developer/AgentSkills is live-editable from the host.
-      devSkillsMount = "/home/fintohaps/Developer/AgentSkills";
-      devSkillNames = [
-        "obra/superpowers/skills"
-        "mattpocock/skills"
-        "trailofbits-curated"
-        "radicle-dev/rust-tdd"
-        "radicle-dev/rust-functional"
-        "radicle-dev/rust-types"
-        "radicle-dev/crdt-development"
-        "radicle-dev/distributed-systems"
-        "radicle-dev/git-internals"
-        "radicle-dev/radicle-cobs"
-        "Rust/rust-skills-rules"
-        "personal/rust-study"
-      ];
+      # Dev skills, shared with Claude Code: see agent/skills.nix.
+      inherit (agentSkills) devSkillsMount devSkillNames;
 
       # Pi packages as Nix derivations (peer-deps-only, fully declarative)
       packages = with pkgs.piPackages; [
@@ -225,7 +213,7 @@ in {
           ++ map (m: "openrouter/${m.id}") (builtins.attrValues openrouterModels);
       };
 
-      agentsMd = builtins.readFile ./pi/agent.md;
+      agentsMd = agentInstructions.pi;
 
       # Subagent definitions — each becomes ~/.pi/agent/agents/<name>.md
       agents = {
@@ -250,6 +238,71 @@ in {
         };
       };
     };
+
+    # Claude Code: the same global instructions and skills as pi. The
+    # package and its sign-in behaviour come from microvm/home.nix.
+    programs.claude-code.context = agentInstructions.claude-code;
+
+    # Link the dev skills into ~/.claude/skills/. Claude Code expects one
+    # directory per skill there, so collections (directories of skills,
+    # e.g. obra/superpowers/skills) are expanded into their skills. Links
+    # stay live: they point into the ~/Developer share, so skill edits on
+    # the host apply without a rebuild; adding or removing a skill in a
+    # collection needs a rebuild (or a VM restart) to update the links.
+    # Only links pointing into devSkillsMount are managed; anything else in
+    # ~/.claude/skills/ is left alone.
+    home.activation.claudeCodeSkills = lib.hm.dag.entryAfter ["writeBoundary"] ''
+      skills="$HOME/.claude/skills"
+      mount=${lib.escapeShellArg agentSkills.devSkillsMount}
+      run mkdir -p "$skills"
+
+      # Drop links made by earlier activations.
+      for l in "$skills"/*; do
+        if [ -L "$l" ]; then
+          case "$(readlink "$l")" in
+            "$mount"/*) run rm "$l" ;;
+          esac
+        fi
+      done
+
+      link_skill() {
+        local name="''${1##*/}"
+        if [ -e "$skills/$name" ] || [ -L "$skills/$name" ]; then
+          warnEcho "claude-code skills: '$name' already exists, not linking $1"
+        else
+          run ln -s "$1" "$skills/$name"
+        fi
+      }
+
+      if [ ! -d "$mount" ]; then
+        warnEcho "claude-code skills: $mount not found (is ~/Developer shared?); skipping"
+      else
+        for entry in ${lib.escapeShellArgs agentSkills.devSkillNames}; do
+          dir="$mount/$entry"
+          if [ -f "$dir/SKILL.md" ]; then
+            link_skill "$dir"
+          elif [ -d "$dir" ]; then
+            # Shallowest first, so a skill is seen before any SKILL.md
+            # nested inside it (e.g. in its examples), which is skipped.
+            linked=()
+            while IFS= read -r md; do
+              skill="''${md%/SKILL.md}"
+              for l in ''${linked[@]+"''${linked[@]}"}; do
+                case "$skill" in "$l"/*) continue 2 ;; esac
+              done
+              link_skill "$skill"
+              linked+=("$skill")
+            done < <(${pkgs.findutils}/bin/find -L "$dir" -mindepth 2 -maxdepth 6 -name SKILL.md \
+                       | ${pkgs.gawk}/bin/awk -F/ '{ print NF "\t" $0 }' \
+                       | LC_ALL=C ${pkgs.coreutils}/bin/sort -n -k1,1 -k2 \
+                       | ${pkgs.coreutils}/bin/cut -f2-)
+            [ ''${#linked[@]} -gt 0 ] || warnEcho "claude-code skills: no skills found under $dir"
+          else
+            warnEcho "claude-code skills: $dir not found"
+          fi
+        done
+      fi
+    '';
 
     # Radicle — read-only CLI access to host's repository data.
     #

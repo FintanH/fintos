@@ -2,8 +2,8 @@
 
 ## Environment
 - Running inside NixOS microvm `pi-vm` on `haptop`
-- ~/Developer/AgentSkills is editable on the host; changes are live here
-- Skills available in ~/.pi/agent/skills/
+- ~/Developer is shared from the host; ~/Developer/AgentSkills is edited
+  there and changes are live here
 
 ## Version Control
 - Version control is jujutsu (`jj`), colocated with git. A detached git
@@ -37,14 +37,11 @@
 ## NixOS Conventions
 - Format all .nix files with alejandra (`nix fmt`)
 - Packages not in nixpkgs -> overlay/<n>.nix (overlay function)
-- Home-manager modules -> hm/module/programs/ or hm/module/services/
+- Home-manager modules -> modules/home-manager/programs/
+- Per-machine settings -> hosts/<name>/default.nix; shared NixOS config ->
+  modules/nixos/common.nix; optional roles -> modules/nixos/<role>.nix
 - Per-VM NixOS extras -> microvms/<n>.nix (layered on microvm/base.nix)
-
-## Pi Workflow
-- Use `/skill:<name>` to load specific skills on-demand
-- Use tmux for long-running processes (pi has no background bash)
-- Sub-agents: spawn `pi` instances in separate tmux windows/panes
-- Use `/plan` for structured planning (requires pi-plan-mode package)
+- Agent instructions and shared skill list -> agent/
 
 ## Skill Selection (overlapping skills)
 Prefer mattpocock skills for general engineering; use rust-* skills for
@@ -57,10 +54,9 @@ Rust-specific work.
 - Handoff → handoff
 - Rust specifics → rust-tdd, rust-functional, rust-types
 mattpocock and superpowers skills never share a name, so all remain
-available via /skill:<name> regardless of preference.
+available regardless of preference.
 
 ## Available Skills
-Load with `/skill:<name>`:
 - rust-tdd: Test-driven development workflow
 - rust-functional: Pure core, imperative shell patterns
 - rust-types: Leveraging Rust's type system

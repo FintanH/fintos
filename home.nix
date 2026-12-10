@@ -165,6 +165,13 @@ in {
     };
   };
 
+  programs.discord = {
+    enable = true;
+    package = pkgs.discord;
+  };
+  # Discord replaces the settings.json link with its own copy at runtime.
+  home.file."${config.xdg.configHome}/discord/settings.json".force = true;
+
   # This value determines the home Manager release that your
   # configuration is compatible with. This helps avoid breakage
   # when a new home Manager release introduces backwards

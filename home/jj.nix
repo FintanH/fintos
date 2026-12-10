@@ -25,6 +25,8 @@
       "closest_pushable(@)"
     ];
     rpatch = ["util" "exec" "--" "bash" "-c" "" "jj bookmark create patches/$1 --to @-" "" ""];
+    # Divergent changes that can still be rewritten, e.g. to pick a copy to abandon.
+    diverging = ["log" "-r" "divergent() & mutable()"];
   };
 
   revset-aliases = {
@@ -37,6 +39,9 @@
     # TODO(finto): use user.name variable
     "user()" = "user(\"fintan.halpenny@gmail.com\")";
     "user(x)" = "author(x) | committer(x)";
+    # The mutable ancestors of `x` that no other visible head needs, e.g. a
+    # stale chain to abandon with `jj abandon 'only_ancestors(x)'`.
+    "only_ancestors(x)" = "::x ~ ::(visible_heads() ~ x) ~ immutable()";
   };
 in {
   programs.jujutsu = {

@@ -13,6 +13,7 @@
 
     # Roles
     ../../modules/nixos/agent-host.nix
+    ../../modules/nixos/ledger.nix
   ];
 
   networking.hostName = "haptop";

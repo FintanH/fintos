@@ -78,6 +78,12 @@ in {
   sops.secrets = lib.mkForce {};
   sops.age.keyFile = lib.mkForce null;
 
+  # trend finds its keys in the shared secrets (modules/nixos/agent-host.nix).
+  environment.sessionVariables = {
+    TREND_KRAKEN_KEY_FILE = "/run/secrets/trend_kraken_query";
+    EODHD_API_KEY_FILE = "/run/secrets/eodhd_api_key";
+  };
+
   microvm.shares = lib.mkAfter [
     {
       proto = "virtiofs";

@@ -49,6 +49,18 @@
       group = "kvm";
       mode = "0440";
     };
+    # trend: the Kraken key that may only query funds, and the EODHD key.
+    # Never the trade key.
+    "pi-trend-kraken-query" = {
+      content = config.sops.placeholder.trend_kraken_query;
+      group = "kvm";
+      mode = "0440";
+    };
+    "pi-eodhd-api-key" = {
+      content = config.sops.placeholder.eodhd_api_key;
+      group = "kvm";
+      mode = "0440";
+    };
   };
 
   # Publish the pi VM's sops-rendered secrets into the virtiofs-shared
@@ -62,7 +74,8 @@
     text = ''
       install -d -m 0750 -o root -g kvm /run/vm-secrets/pi
       for pair in pi-env:agent.env pi-anthropic-key:anthropic_api_key \
-                  pi-gemini-key:gemini_api_key pi-openrouter-key:openrouter_api_key; do
+                  pi-gemini-key:gemini_api_key pi-openrouter-key:openrouter_api_key \
+                  pi-trend-kraken-query:trend_kraken_query pi-eodhd-api-key:eodhd_api_key; do
         src=/run/secrets/rendered/''${pair%%:*}
         dst=/run/vm-secrets/pi/''${pair##*:}
         # Never `exit` here: activation snippets are concatenated into one

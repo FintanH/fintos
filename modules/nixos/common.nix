@@ -143,6 +143,10 @@ in {
       anthropic_api_key = {};
       gemini_api_key = {};
       openrouter_api_key = {};
+      # trend's query-only Kraken key and EODHD key, shared into the pi VM
+      # (modules/nixos/agent-host.nix). The trade key is home-manager only.
+      trend_kraken_query = {};
+      eodhd_api_key = {};
       # This machine's Radicle key passphrase (see modules/nixos/radicle.nix)
       ${config.fintos.radicle.passphraseSecret} = {};
     };

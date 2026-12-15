@@ -31,6 +31,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     llm-agents.url = "github:numtide/llm-agents.nix";
+
+    # trend (Clenow momentum on Kraken), from the local checkout: run
+    # `nix flake update trend` after committing changes there.
+    trend = {
+      url = "git+file:///home/fintohaps/Developer/trend";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   nixConfig = {

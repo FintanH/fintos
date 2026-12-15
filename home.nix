@@ -15,6 +15,7 @@ in {
     ./home/jj.nix
     ./home/secrets.nix
     ./home/starship.nix
+    ./home/trend.nix
     ./home/zsh.nix
     ./profiles/radicle-service.nix
     ./profiles/radicle.nix

@@ -23,12 +23,10 @@ in {
   sops.secrets.trend_kraken_query = {};
   sops.secrets.trend_kraken_trade = {};
   sops.secrets.eodhd_api_key = {};
+  # CoinGecko Demo API key: market values in `trend report`.
+  sops.secrets.coingecko_api_key = {};
 
-  home.sessionVariables = {
-    TREND_KRAKEN_KEY_FILE = config.sops.secrets.trend_kraken_query.path;
-    TREND_KRAKEN_TRADE_KEY_FILE = config.sops.secrets.trend_kraken_trade.path;
-    EODHD_API_KEY_FILE = config.sops.secrets.eodhd_api_key.path;
-  };
+  # The key paths are given to trend in home/trend.nix.
 
   # Generate EnvironmentFile for radicle-node service
   sops.templates."radicle.env" = {

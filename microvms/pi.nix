@@ -82,6 +82,7 @@ in {
   environment.sessionVariables = {
     TREND_KRAKEN_KEY_FILE = "/run/secrets/trend_kraken_query";
     EODHD_API_KEY_FILE = "/run/secrets/eodhd_api_key";
+    TREND_SELL_OFF = "RAD";
   };
 
   microvm.shares = lib.mkAfter [

@@ -63,6 +63,7 @@ recreate (sops age key, SSH keys, VM host keys) with `scripts/backup-state.sh`.
 │   ├── git.nix                 # Git + delta + difftastic
 │   ├── zsh.nix                 # Zsh + autosuggestions + direnv
 │   ├── starship.nix            # Starship prompt
+│   ├── trend.nix               # trend (momentum trading), weekly timer
 │   ├── secrets.nix             # sops-nix home-manager secrets
 │   └── destiny.nix             # Custom package derivation
 │
@@ -80,7 +81,8 @@ recreate (sops age key, SSH keys, VM host keys) with `scripts/backup-state.sh`.
 │   └── playground.nix          # General-purpose VM
 │
 ├── docs/
-│   └── new-machine.md          # Fresh install / disaster recovery runbook
+│   ├── new-machine.md          # Fresh install / disaster recovery runbook
+│   └── trend.md                # trend: keys, weekly timer, routine
 ├── scripts/
 │   └── backup-state.sh         # Encrypted backup of keys Nix can't recreate
 │

@@ -246,7 +246,8 @@
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "nur": "nur",
-        "sops-nix": "sops-nix"
+        "sops-nix": "sops-nix",
+        "trend": "trend"
       }
     },
     "sops-nix": {
@@ -298,6 +299,25 @@
         "owner": "nix-systems",
         "repo": "default",
         "type": "github"
+      }
+    },
+    "trend": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797343393,
+        "narHash": "sha256-/9QmWtSRw6Ssti8gXXPM+TGaw6/g/YhxJ36F0impNS4=",
+        "rev": "79239373c983c41af73b90dcea4a8fb1267cbfc2",
+        "revCount": 47,
+        "type": "git",
+        "url": "file:///home/fintohaps/Developer/trend"
+      },
+      "original": {
+        "type": "git",
+        "url": "file:///home/fintohaps/Developer/trend"
       }
     }
   },

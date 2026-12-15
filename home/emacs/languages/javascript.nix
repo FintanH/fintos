@@ -57,9 +57,13 @@
       config = ''
         (setq lsp-clients-typescript-tls-path
               "${pkgs.typescript-language-server}/bin/typescript-language-server"
-              ;; Used only when the project has no typescript in node_modules.
-              lsp-clients-typescript-tsserver
-              '(:fallbackPath "${pkgs.typescript}/lib/node_modules/typescript/lib"))
+              ;; Prefer the project's node_modules/typescript when present.
+              lsp-clients-typescript-prefer-use-project-ts-server t)
+
+        ;; Otherwise use tsserver from Nix; lsp-mode would look for
+        ;; `tsserver' on exec-path, fail, and never start the server.
+        (lsp-dependency 'typescript
+                        '(:system "${pkgs.typescript}/bin/tsserver"))
       '';
     };
   };

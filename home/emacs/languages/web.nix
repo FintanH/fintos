@@ -1,29 +1,15 @@
-# Web development support (HTML, CSS, JS, Markdown, XML)
+# Web development support (HTML, CSS, Markdown, XML)
+#
+# JavaScript and TypeScript live in ./javascript.nix.
 {pkgs, ...}: {
   programs.emacs.init.usePackage = {
-    js = {
-      enable = true;
-      mode = [
-        ''("\\.js\\'" . js-mode)''
-        ''("\\.json\\'" . js-mode)''
-      ];
-      config = ''
-        (setq js-indent-level 2)
-      '';
-    };
-
     web-mode = {
       enable = true;
-      mode = [
-        ''"\\.html\\'"''
-        ''"\\.jsx?\\'"''
-      ];
+      mode = [''"\\.html\\'"''];
       config = ''
         (setq web-mode-attr-indent-offset 4
               web-mode-code-indent-offset 2
               web-mode-markup-indent-offset 2)
-
-        (add-to-list 'web-mode-content-types '("jsx" . "\\.jsx?\\'"))
       '';
     };
 

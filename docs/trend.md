@@ -39,7 +39,11 @@ run by you can use it. Coding agents in the pi VM get the query-only key.
 
 `TREND_SELL_OFF` (from `sellOff` in `home/trend.nix`, currently `RAD`) lists
 assets being sold off slowly outside the rules. They're left out of the
-account total, and every crypto plan gets a standing sell order for them.
+account total, and every crypto plan gets a standing sell order for them,
+capped at about a week of the market's typical trading (7 × the median
+daily dollar volume of the last 30 days), so a big holding goes in weekly
+slices. Session variables load at login: after changing them, log out and
+back in (a new terminal is not enough).
 It's also set in `microvms/pi.nix`.
 
 ### The timer

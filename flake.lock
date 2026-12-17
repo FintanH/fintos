@@ -308,10 +308,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1797343393,
-        "narHash": "sha256-/9QmWtSRw6Ssti8gXXPM+TGaw6/g/YhxJ36F0impNS4=",
-        "rev": "79239373c983c41af73b90dcea4a8fb1267cbfc2",
-        "revCount": 47,
+        "lastModified": 1797465176,
+        "narHash": "sha256-gmN7QXagXOhZzyn5e2j+fC9Gdi4kKvWZDCBrXppLrNQ=",
+        "rev": "78927b8a9c0a4ad81e71334eca06119ce3ef7639",
+        "revCount": 48,
         "type": "git",
         "url": "file:///home/fintohaps/Developer/trend"
       },

@@ -21,6 +21,7 @@ in {
     ./profiles/radicle.nix
     ./profiles/rust.nix
   ];
+
   home.username = "fintohaps";
   home.homeDirectory = "/home/fintohaps";
 
@@ -102,7 +103,6 @@ in {
 
     # application
     destiny
-    discord
     element-desktop
     keet
     obsidian
@@ -168,7 +168,7 @@ in {
 
   programs.discord = {
     enable = true;
-    package = pkgs.discord;
+    package = unstable.discord;
   };
   # Discord replaces the settings.json link with its own copy at runtime.
   home.file."${config.xdg.configHome}/discord/settings.json".force = true;
